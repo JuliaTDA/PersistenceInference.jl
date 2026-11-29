@@ -49,6 +49,31 @@ using TDAPersistenceDiagrams: PersistenceInterval, SlicedWassersteinKernel
         PersistenceDiagram([(0.0, 2.0)]; dim=0)]; grid=[1.0])
 end
 
+@testset "Confidence bands preserve each seeded maximum" begin
+    fixture = Xoshiro(72011)
+    for n in (2, 16, 17, 513), studentize in (true, false)
+        samples = randn(fixture, Float32, n, 7)
+        samples[:, 1] .= 3
+        values, _, estimate, centered, _, norms =
+            PersistenceInference._band_inputs(samples, 1:7, 7, 0.05, studentize)
+        for method in (:bootstrap, :multiplier)
+            before, after = Xoshiro(490123), Xoshiro(490123)
+            expected = map(1:7) do _
+                process = if method === :multiplier
+                    vec(transpose(centered) * randn(before, n)) / sqrt(n)
+                else
+                    resampled = values[rand(before, 1:n, n), :]
+                    sqrt(n) .* (vec(mean(resampled; dims=1)) .- estimate)
+                end
+                return maximum(abs.(process ./ norms))
+            end
+            result = confidence_band(samples; method, studentize, rng=after, n_boot=7)
+            @test isequal(result.maxima, expected)
+            @test rand(before, UInt64) == rand(after, UInt64)
+        end
+    end
+end
+
 @testset "maximum finite persistence under a global null" begin
     observed = PersistenceDiagram([(0.0, 3.0), (0.0, 0.1), (0.0, Inf)]; dim=1)
     r = max_persistence_significance(observed, fill(0.5, 99))

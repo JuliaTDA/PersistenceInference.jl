@@ -22,7 +22,7 @@ struct ConfidenceBand
     studentized::Bool
 end
 
-function _band_inputs(samples, grid, n_boot, alpha, studentize)
+function _band_inputs(samples, grid, n_boot, alpha, studentize, need_centered=true)
     n, p = size(samples)
     n >= 2 || throw(ArgumentError("at least two independent curves are required"))
     p >= 1 || throw(ArgumentError("curves must have at least one grid point"))
@@ -35,7 +35,7 @@ function _band_inputs(samples, grid, n_boot, alpha, studentize)
         throw(ArgumentError("grid must be finite and strictly increasing"))
     values = Matrix{Float64}(samples)
     estimate = vec(mean(values; dims=1))
-    centered = values .- transpose(estimate)
+    centered = need_centered ? values .- transpose(estimate) : nothing
     deviations = vec(std(values; dims=1))
     scales = studentize ? deviations : map(s -> iszero(s) ? 0.0 : 1.0, deviations)
     # Constant coordinates are deterministic in the empirical distribution.
@@ -44,22 +44,58 @@ function _band_inputs(samples, grid, n_boot, alpha, studentize)
     return values, ts, estimate, centered, scales, normalizers
 end
 
+function _multiplier_band_maxima!(maxima, centered, normalizers, rng, scale)
+    projected = Vector{Float64}(undef, length(normalizers))
+    centered_columns = transpose(centered)
+    n = size(centered, 1)
+    for b in eachindex(maxima)
+        mul!(projected, centered_columns, randn(rng, n))
+        peak = 0.0
+        @inbounds for j in eachindex(projected)
+            peak = max(peak, abs((projected[j] / scale) / normalizers[j]))
+        end
+        maxima[b] = peak
+    end
+    return maxima
+end
+
+function _resampled_band_maxima!(maxima, values, estimate, normalizers, rng, scale)
+    n = size(values, 1)
+    column = Matrix{Float64}(undef, n, 1)
+    total = Matrix{Float64}(undef, 1, 1)
+    for b in eachindex(maxima)
+        indices = rand(rng, 1:n, n)
+        peak = 0.0
+        @inbounds for j in eachindex(estimate)
+            @simd for i in eachindex(indices)
+                column[i] = values[indices[i], j]
+            end
+            # The one-column reduction keeps the summation order of a
+            # resampled matrix reduced along its first dimension.
+            Base.sum!(total, column)
+            deviation = scale * (total[1] / n - estimate[j])
+            peak = max(peak, abs(deviation / normalizers[j]))
+        end
+        maxima[b] = peak
+    end
+    return maxima
+end
+
 function _confidence_band(samples; grid=1:size(samples, 2), n_boot=1000,
         alpha=0.05, studentize=false, rng=Random.default_rng(), method=:multiplier)
+    multiplier = method == :multiplier
     values, ts, estimate, centered, scales, normalizers =
-        _band_inputs(samples, grid, n_boot, alpha, studentize)
+        _band_inputs(samples, grid, n_boot, alpha, studentize, multiplier)
     n = size(values, 1)
+    scale = sqrt(n)
     maxima = Vector{Float64}(undef, n_boot)
-    for b in 1:n_boot
-        process = if method == :multiplier
-            vec(transpose(centered) * randn(rng, n)) / sqrt(n)
-        else
-            sqrt(n) .* (vec(mean(values[rand(rng, 1:n, n), :]; dims=1)) .- estimate)
-        end
-        maxima[b] = maximum(abs.(process ./ normalizers))
+    if multiplier
+        _multiplier_band_maxima!(maxima, centered, normalizers, rng, scale)
+    else
+        _resampled_band_maxima!(maxima, values, estimate, normalizers, rng, scale)
     end
     critical = quantile(maxima, 1 - alpha)
-    widths = critical .* scales ./ sqrt(n)
+    widths = critical .* scales ./ scale
     return ConfidenceBand(ts, estimate, estimate .- widths, estimate .+ widths,
         critical, maxima, Float64(alpha), n, method, studentize)
 end
