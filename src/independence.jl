@@ -84,9 +84,16 @@ end
 function independence_test(X::AbstractVector, Y::AbstractVector;
         kernel_x=SlicedWassersteinKernel(), kernel_y=SlicedWassersteinKernel(), kwargs...)
     length(X) == length(Y) || throw(DimensionMismatch("paired samples must agree"))
-    K = [kernel_x(x, y) for x in X, y in X]
-    L = [kernel_y(x, y) for x in Y, y in Y]
+    K = _independence_gram(kernel_x, X)
+    L = _independence_gram(kernel_y, Y)
     return independence_test(K, L; kwargs...)
+end
+
+_independence_gram(kernel, values) = [kernel(x, y) for x in values, y in values]
+
+function _independence_gram(kernel::SlicedWassersteinKernel,
+                            diagrams::AbstractVector{<:PersistenceDiagram})
+    return kernel_matrix(kernel, diagrams)
 end
 
 function Base.show(io::IO, result::IndependenceTestResult)

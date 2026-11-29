@@ -34,7 +34,7 @@ using Statistics: quantile, mean, std
 using LinearAlgebra: Symmetric, eigmin
 using TDARipserer: ripserer
 using TDAPersistenceDiagrams: PersistenceDiagram, PersistenceInterval, Bottleneck, Wasserstein,
-    birth, death, persistence, SlicedWassersteinKernel
+    birth, death, persistence, SlicedWassersteinKernel, kernel_matrix
 
 export bootstrap_diagram, BootstrapResult, significant
 export permutation_test, PermutationTestResult

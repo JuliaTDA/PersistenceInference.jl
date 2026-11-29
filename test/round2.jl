@@ -1,6 +1,6 @@
 using Statistics: mean
 using LinearAlgebra: I, diag
-using TDAPersistenceDiagrams: PersistenceInterval
+using TDAPersistenceDiagrams: PersistenceInterval, SlicedWassersteinKernel
 
 @testset "finite-grid simultaneous confidence bands" begin
     values = [0.0 2.0 5.0; 2.0 4.0 5.0]
@@ -130,4 +130,23 @@ end
     @test isequal(result.observed, sum(kc .* lc) / 65^2)
     @test isequal(result.null_distribution, expected)
     @test rand(before, UInt64) == rand(after, UInt64)
+end
+
+@testset "HSIC reuses sliced diagram projections" begin
+    X = [
+        PersistenceDiagram(Tuple{Float64,Float64}[]),
+        PersistenceDiagram([(0.0, Inf)]),
+        PersistenceDiagram([(0.0, 0.5), (0.25, 0.75)]),
+        PersistenceDiagram([(0.0, 0.5), (0.25, 0.75)]),
+        PersistenceDiagram([(0.5, 0.75), (1.0, 1.25)]),
+    ]
+    Y = X[[2, 4, 1, 5, 3]]
+    kernel = SlicedWassersteinKernel(; slices=7, bandwidth=0.75)
+    gram(data) = [kernel(x, y) for x in data, y in data]
+    expected = independence_test(gram(X), gram(Y); n_perm=13, rng=Xoshiro(7053))
+    result = independence_test(X, Y; kernel_x=kernel, kernel_y=kernel,
+                               n_perm=13, rng=Xoshiro(7053))
+    @test isequal(result.observed, expected.observed)
+    @test isequal(result.null_distribution, expected.null_distribution)
+    @test isequal(result.pvalue, expected.pvalue)
 end
