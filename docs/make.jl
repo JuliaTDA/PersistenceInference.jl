@@ -19,6 +19,7 @@ makedocs(;
     ),
     pages = [
         "Home" => "index.md",
+        "How variable is the average loop?" => "examples/landscape_study.md",
         "Point-cloud inference" => "point_clouds.md",
         "Functional confidence bands" => "functional_inference.md",
         "Null maxima and independence" => "hypothesis_tests.md",

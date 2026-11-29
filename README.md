@@ -8,6 +8,10 @@ ecosystem. A long bar describes a feature that survives across scales. To ask
 whether that feature exceeds sampling noise, or whether topology is associated
 with a covariate, you also need a sampling design and a statistical target.
 
+**[How variable is the average loop?](docs/src/examples/landscape_study.md)**
+
+![Three noisy outlines above 40 individual landscapes, their mean, and a shaded 95 percent simultaneous band.](docs/src/assets/landscape-study.png)
+
 | Your question | Function | Sampling unit |
 | --- | --- | --- |
 | How much does one cloud's diagram change under resampling? | `bootstrap_diagram`, `significant` | Point within an independent point sample |

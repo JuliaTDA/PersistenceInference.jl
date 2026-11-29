@@ -4,6 +4,10 @@
 CurrentModule = PersistenceInference
 ```
 
+**Explore 40 noisy outlines.** Compare individual persistence landscapes with a simultaneous band for their population mean in [How variable is the average loop?](examples/landscape_study.md).
+
+![Three noisy outlines above 40 individual landscapes, their mean, and a shaded 95 percent simultaneous band.](assets/landscape-study.png)
+
 A persistence diagram records *when* a topological feature appears and disappears
 as a scale changes. For a bar `(b, d)`, its persistence is `d - b`: connected
 components are in H₀, loops in H₁, and cavities in H₂. A bar that lives a long
