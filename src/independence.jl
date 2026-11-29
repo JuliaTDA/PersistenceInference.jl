@@ -28,6 +28,16 @@ end
 
 _center_gram(k) = k .- mean(k; dims=1) .- mean(k; dims=2) .+ mean(k)
 
+function _permuted_gram_products!(products, kc, lc, perm)
+    @inbounds for j in eachindex(perm)
+        column = perm[j]
+        @simd for i in eachindex(perm)
+            products[i, j] = kc[i, j] * lc[perm[i], column]
+        end
+    end
+    return products
+end
+
 """
     independence_test(X, Y; kernel_x=SlicedWassersteinKernel(),
         kernel_y=SlicedWassersteinKernel(), n_perm=999, rng=Random.default_rng())
@@ -57,11 +67,15 @@ function independence_test(K::AbstractMatrix, L::AbstractMatrix;
     size(K) == size(L) || throw(DimensionMismatch("paired Gram matrices must agree"))
     kc, lc = _center_gram(_validated_gram(K)), _center_gram(_validated_gram(L))
     n = size(kc, 1)
-    observed = sum(kc .* lc) / n^2
+    products = kc .* lc
+    observed = sum(products) / n^2
     nulls = Vector{Float64}(undef, n_perm)
     for b in 1:n_perm
         perm = randperm(rng, n)
-        nulls[b] = sum(kc .* lc[perm, perm]) / n^2
+        # Keep the dense sum's order while reusing one buffer for both the
+        # gather and the products.
+        _permuted_gram_products!(products, kc, lc, perm)
+        nulls[b] = sum(products) / n^2
     end
     pvalue = (1 + count(>=(observed), nulls)) / (n_perm + 1)
     return IndependenceTestResult(pvalue, observed, nulls, Int(n_perm), n)

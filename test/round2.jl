@@ -114,3 +114,20 @@ end
     @test_throws ArgumentError independence_test([1.0 2 0; 2 1 0; 0 0 1], ones(3,3))
     @test_throws ArgumentError independence_test(fill(NaN,3,3), ones(3,3))
 end
+
+@testset "HSIC permutations preserve the dense reduction" begin
+    fixture = Xoshiro(51782)
+    X, Y = randn(fixture, Float32, 65, 9), randn(fixture, Float32, 65, 7)
+    K, L = X * X' + 0.25f0I, Y * Y' + 0.25f0I
+    kc = PersistenceInference._center_gram(PersistenceInference._validated_gram(K))
+    lc = PersistenceInference._center_gram(PersistenceInference._validated_gram(L))
+    before, after = Xoshiro(52099), Xoshiro(52099)
+    expected = map(1:13) do _
+        perm = randperm(before, 65)
+        return sum(kc .* lc[perm, perm]) / 65^2
+    end
+    result = independence_test(K, L; n_perm=13, rng=after)
+    @test isequal(result.observed, sum(kc .* lc) / 65^2)
+    @test isequal(result.null_distribution, expected)
+    @test rand(before, UInt64) == rand(after, UInt64)
+end
