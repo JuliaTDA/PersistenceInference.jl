@@ -157,6 +157,34 @@ end
     @test rand(before, UInt64) == rand(after, UInt64)
 end
 
+@testset "HSIC panels preserve Gram inputs and the seeded null" begin
+    fixture = Xoshiro(71523)
+    for n in (3, 181, 257, 513)
+        X, Y = randn(fixture, n, 7), randn(fixture, n, 5)
+        K, L = X * X' + 0.25I, Y * Y' + 0.25I
+        K[1, 2] += 1e-12 # Exercise the approximate-symmetry validation path.
+        saved_K, saved_L = copy(K), copy(L)
+        function reference_center(matrix)
+            k = Matrix{Float64}((matrix + transpose(matrix)) / 2)
+            return k .- mean(k; dims=1) .- mean(k; dims=2) .+ mean(k)
+        end
+        kc, lc = reference_center(K), reference_center(L)
+        before, after = Xoshiro(12053), Xoshiro(12053)
+        expected = map(1:7) do _
+            perm = randperm(before, n)
+            return sum(kc .* lc[perm, perm]) / n^2
+        end
+        observed = sum(kc .* lc) / n^2
+        result = independence_test(K, L; n_perm=7, rng=after)
+        @test isequal(result.observed, observed)
+        @test isequal(result.null_distribution, expected)
+        @test result.pvalue == (1 + count(>=(observed), expected)) / 8
+        @test rand(before, UInt64) == rand(after, UInt64)
+        @test isequal(K, saved_K)
+        @test isequal(L, saved_L)
+    end
+end
+
 @testset "HSIC reuses sliced diagram projections" begin
     X = [
         PersistenceDiagram(Tuple{Float64,Float64}[]),

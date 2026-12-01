@@ -31,7 +31,7 @@ module PersistenceInference
 
 using Random
 using Statistics: quantile, mean, std
-using LinearAlgebra: Symmetric, eigmin, mul!
+using LinearAlgebra: Symmetric, eigmin, issymmetric, mul!
 using TDARipserer: ripserer
 using TDAPersistenceDiagrams: PersistenceDiagram, PersistenceInterval, Bottleneck, Wasserstein,
     birth, death, persistence, SlicedWassersteinKernel, kernel_matrix

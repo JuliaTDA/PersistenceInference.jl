@@ -15,6 +15,8 @@ Notable changes to PersistenceInference are recorded here.
   multiplier and empirical bootstrap calibration, including studentization.
 - Add maximum-persistence Monte Carlo significance under an explicit global null
   and paired-sample HSIC independence tests.
+- Center owned HSIC Gram matrices in place and sum permutation products in
+  bounded panels, retaining the dense reduction order.
 - Add worked examples, analytical reference tests, and seeded coverage/type-I-error
   simulations with reported Monte Carlo uncertainty.
 

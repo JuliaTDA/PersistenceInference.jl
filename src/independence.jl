@@ -18,9 +18,15 @@ function _validated_gram(matrix)
     n == m || throw(DimensionMismatch("Gram matrices must be square"))
     n >= 3 || throw(ArgumentError("at least three paired observations are required"))
     all(isfinite, matrix) || throw(ArgumentError("Gram matrices must be finite"))
-    isapprox(matrix, transpose(matrix); atol=1e-10, rtol=1e-10) ||
+    transposed = transpose(matrix)
+    exact = matrix isa Matrix{Float64} && issymmetric(matrix)
+    (exact || isapprox(matrix, transposed; atol=1e-10, rtol=1e-10)) ||
         throw(ArgumentError("Gram matrices must be symmetric"))
-    k = Matrix{Float64}((matrix + transpose(matrix)) / 2)
+    k = if matrix isa Matrix{Float64}
+        (matrix .+ transposed) ./ 2
+    else
+        Matrix{Float64}((matrix + transposed) / 2)
+    end
     eigmin(Symmetric(k)) >= -1e-8 * max(1.0, maximum(abs, k)) ||
         throw(ArgumentError("kernels must produce positive semidefinite Gram matrices"))
     return k
@@ -28,14 +34,55 @@ end
 
 _center_gram(k) = k .- mean(k; dims=1) .- mean(k; dims=2) .+ mean(k)
 
-function _permuted_gram_products!(products, kc, lc, perm)
-    @inbounds for j in eachindex(perm)
-        column = perm[j]
-        @simd for i in eachindex(perm)
-            products[i, j] = kc[i, j] * lc[perm[i], column]
-        end
+function _center_gram!(k)
+    return k .= k .- mean(k; dims=1) .- mean(k; dims=2) .+ mean(k)
+end
+
+struct _PermutedGramProducts{P} <: AbstractVector{Float64}
+    left::Matrix{Float64}
+    right::Matrix{Float64}
+    permutation::P
+    scratch::Vector{Float64}
+end
+
+Base.size(products::_PermutedGramProducts) = (length(products.left),)
+Base.IndexStyle(::Type{<:_PermutedGramProducts}) = IndexLinear()
+
+@inline function Base.getindex(products::_PermutedGramProducts, index::Int)
+    @boundscheck checkbounds(products, index)
+    j, i = divrem(index - 1, size(products.left, 1))
+    @inbounds return products.left[i + 1, j + 1] *
+        products.right[products.permutation[i + 1], products.permutation[j + 1]]
+end
+
+# Use the dense sum's own split points and leaf reduction. Only materialize
+# a subtree when it fits in scratch; otherwise let Base split it as usual.
+function Base.mapreduce_impl(f::typeof(identity), op::typeof(Base.add_sum),
+                            products::_PermutedGramProducts, first::Integer,
+                            last::Integer, blocksize::Int)
+    count = last - first + 1
+    scratch = products.scratch
+    if count > length(scratch)
+        return invoke(Base.mapreduce_impl, Tuple{Any,Any,AbstractArray,Integer,Integer,Int},
+                      f, op, products, first, last, blocksize)
     end
-    return products
+    left, right, perm = products.left, products.right, products.permutation
+    n = length(perm)
+    column, row = divrem(first - 1, n)
+    column += 1
+    row += 1
+    offset = 0
+    @inbounds while offset < count
+        lastrow = min(n, row + count - offset - 1)
+        target_column = perm[column]
+        @simd for i in row:lastrow
+            scratch[offset + i - row + 1] = left[i, column] * right[perm[i], target_column]
+        end
+        offset += lastrow - row + 1
+        row = 1
+        column += 1
+    end
+    return Base.mapreduce_impl(f, op, scratch, 1, count, blocksize)
 end
 
 """
@@ -65,17 +112,14 @@ function independence_test(K::AbstractMatrix, L::AbstractMatrix;
         n_perm::Integer=999, rng::Random.AbstractRNG=Random.default_rng())
     n_perm >= 1 || throw(ArgumentError("n_perm must be positive"))
     size(K) == size(L) || throw(DimensionMismatch("paired Gram matrices must agree"))
-    kc, lc = _center_gram(_validated_gram(K)), _center_gram(_validated_gram(L))
+    kc, lc = _center_gram!(_validated_gram(K)), _center_gram!(_validated_gram(L))
     n = size(kc, 1)
-    products = kc .* lc
-    observed = sum(products) / n^2
+    scratch = Vector{Float64}(undef, min(length(kc), 32_768))
+    observed = sum(_PermutedGramProducts(kc, lc, 1:n, scratch)) / n^2
     nulls = Vector{Float64}(undef, n_perm)
     for b in 1:n_perm
         perm = randperm(rng, n)
-        # Keep the dense sum's order while reusing one buffer for both the
-        # gather and the products.
-        _permuted_gram_products!(products, kc, lc, perm)
-        nulls[b] = sum(products) / n^2
+        nulls[b] = sum(_PermutedGramProducts(kc, lc, perm, scratch)) / n^2
     end
     pvalue = (1 + count(>=(observed), nulls)) / (n_perm + 1)
     return IndependenceTestResult(pvalue, observed, nulls, Int(n_perm), n)
