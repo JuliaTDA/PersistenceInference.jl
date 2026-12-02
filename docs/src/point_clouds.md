@@ -35,6 +35,35 @@ are one based. Thus `result.diagrams[2]`, `result.radius[2]`, and
 | `radius[d+1]` | Empirical `(1-alpha)` quantile of those distances |
 | `alpha`, `n_boot` | Requested level and replicate count |
 
+```@example point_bootstrap
+using CairoMakie
+
+fig = Figure(size=(780, 365), fontsize=16)
+cloud = Axis(fig[1, 1]; title="Original cloud", xlabel="x", ylabel="y", aspect=DataAspect())
+scatter!(cloud, first.(X), last.(X); color="#595397", markersize=11)
+limits!(cloud, -1.2, 1.2, -1.2, 1.2)
+
+diagram = Axis(fig[1, 2]; title="H₁ and its resampling tolerance", xlabel="Birth distance",
+    ylabel="Death distance", aspect=DataAspect())
+intervals = filter(i -> isfinite(death(i)), result.diagrams[2])
+cutoff = 2 * result.radius[2]
+upper = 1.1 * maximum(death, intervals)
+diagonal = range(0, upper; length=80)
+band!(diagram, diagonal, diagonal, min.(diagonal .+ cutoff, upper); color="#e7e1f1")
+lines!(diagram, diagonal, diagonal; color="#7d708c", linestyle=:dash)
+scatter!(diagram, birth.(intervals), death.(intervals);
+    color=[death(i) - birth(i) > cutoff ? "#087263" : "#65568c" for i in intervals],
+    markersize=15, strokecolor=:white, strokewidth=1.5)
+limits!(diagram, 0, upper, 0, upper)
+hidespines!(cloud, :t, :r)
+hidespines!(diagram, :t, :r)
+fig
+```
+
+*The shaded strip marks finite bars with lifetime at most twice the empirical
+radius. A green point above the strip is retained by `significant`. The
+radius comes from the 49 resamples of the cloud shown on the left.*
+
 ### Why twice the radius?
 
 For the bottleneck distance, a finite bar `(b, d)` has L∞ distance `(d-b)/2`
