@@ -16,3 +16,6 @@ lcov.info
 # Editor / OS
 .vscode/
 .DS_Store
+
+# VitePress dependencies
+docs/node_modules/

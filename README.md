@@ -88,7 +88,7 @@ julia --project=PersistenceInference.jl/docs -e 'using Pkg; Pkg.develop([Package
 julia --project=PersistenceInference.jl/docs PersistenceInference.jl/docs/make.jl
 ```
 
-Open `docs/build/index.html` inside this repository. The build does not deploy
+From this repository, serve the site with `python3 -m http.server --directory docs/build/1`. The build does not deploy
 unless `JULIATDA_DOCS_DEPLOY=true`. To test the package, use `Pkg.test()` in an
 environment with the local dependencies developed. The existing
 [validation guide](validation/README.md) reproduces calibration simulations

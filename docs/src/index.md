@@ -1,4 +1,11 @@
-# PersistenceInference.jl
+```@raw html
+---
+layout: home
+title: "PersistenceInference.jl"
+description: "Measure resampling variability, build confidence bands and test topological summaries against explicit null models."
+landing: {"heading": "Quantify uncertainty in topology", "summary": "Measure resampling variability, build confidence bands and test topological summaries against explicit null models.", "actions": [{"text": "Start the guide", "link": "/point_clouds.html"}, {"text": "API reference", "link": "/api.html"}], "figure": {"text": "How variable is the average loop?", "link": "/examples/landscape_study.html", "alt": "Noisy outlines, individual landscapes and a simultaneous confidence band for the mean."}, "guides": [{"text": "Point-cloud inference", "link": "/point_clouds.html", "detail": "Resample a diagram or compare independent clouds."}, {"text": "Functional bands", "link": "/functional_inference.html", "detail": "Estimate uncertainty around a mean topological function."}, {"text": "Hypothesis tests", "link": "/hypothesis_tests.html", "detail": "Distinguish tests for maximum persistence and independence."}]}
+---
+```
 
 ```@meta
 CurrentModule = PersistenceInference
@@ -6,7 +13,6 @@ CurrentModule = PersistenceInference
 
 **Explore 40 noisy outlines.** Compare individual persistence landscapes with a simultaneous band for their population mean in [How variable is the average loop?](examples/landscape_study.md).
 
-![Three noisy outlines above 40 individual landscapes, their mean, and a shaded 95 percent simultaneous band.](assets/landscape-study.png)
 
 A persistence diagram records *when* a topological feature appears and disappears
 as a scale changes. For a bar `(b, d)`, its persistence is `d - b`: connected
